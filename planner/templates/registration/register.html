@@ -1,0 +1,6 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="card" style="max-width:480px"><h1>Volunteer registration</h1>
+<p class="small">Use a username only. Do not enter real personal details.</p>
+<form method="post">{% csrf_token %}{{ form.as_p }}<button class="btn" type="submit">Create account</button></form></div>
+{% endblock %}

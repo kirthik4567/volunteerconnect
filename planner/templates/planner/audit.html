@@ -1,0 +1,12 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>Audit history</h1>
+<form method="get" class="row card"><input name="q" value="{{ q }}" placeholder="Search action, user, result"><button class="btn" type="submit">Search</button></form>
+<div class="card">
+{% if logs %}
+<table><tr><th>Time</th><th>Actor</th><th>Action</th><th>Old -> New</th><th>Result</th><th>Detail</th></tr>
+{% for l in logs %}<tr><td>{{ l.created_at|date:"d M H:i:s" }}</td><td>{{ l.actor.username|default:"-" }}</td><td>{{ l.action }}</td>
+<td>{{ l.old_state }} &rarr; {{ l.new_state }}</td><td>{{ l.result }}</td><td>{{ l.detail }}</td></tr>{% endfor %}
+</table>{% else %}<p class="empty">No audit entries match.</p>{% endif %}
+</div>
+{% endblock %}

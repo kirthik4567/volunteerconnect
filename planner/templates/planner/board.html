@@ -1,0 +1,94 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="row" style="justify-content:space-between">
+  <h1>Upcoming shifts</h1>
+  <span id="live">Live: waiting for first update...</span>
+</div>
+{% if not profile.is_approved %}<div class="msg warning">Your role is awaiting approval. You can browse shifts but not sign up yet.</div>{% endif %}
+
+{% if announcements %}
+<div class="card"><strong>Announcements</strong>
+  <ul id="ann" style="margin:.4rem 0 0">{% for a in announcements %}<li>{{ a.message }} <span class="small">({{ a.when }})</span></li>{% endfor %}</ul>
+</div>{% endif %}
+
+<form method="get" class="card row" id="filters">
+  <input name="q" value="{{ params.q }}" placeholder="Search shift, event or zone">
+  <select name="zone"><option value="">All zones</option>
+    {% for z in zones %}<option value="{{ z.id }}" {% if params.zone == z.id|stringformat:"s" %}selected{% endif %}>{{ z.name }}</option>{% endfor %}
+  </select>
+  <label><input type="checkbox" name="open" value="1" {% if params.open == "1" %}checked{% endif %}> Only with vacancies</label>
+  <button class="btn" type="submit">Filter</button>
+</form>
+
+<div class="card">
+{% if rows %}
+<table id="shift-table">
+<tr><th>Shift</th><th>Event / Zone</th><th>When</th><th>Filled</th><th>Vacancies</th><th>Status</th><th></th></tr>
+{% for r in rows %}
+<tr data-id="{{ r.id }}">
+  <td>{{ r.title }}</td><td>{{ r.event }} / {{ r.zone }}</td><td>{{ r.start }} - {{ r.end }}</td>
+  <td class="confirmed">{{ r.confirmed }}/{{ r.capacity }}</td>
+  <td class="vacancies">{{ r.vacancies }}</td>
+  <td class="status"></td>
+  <td>
+    <form class="inline signup-form" method="post" action="{% url 'signup' r.id %}">{% csrf_token %}<button class="btn" type="submit">Sign up</button></form>
+    {% if r.signup_id %}
+    <form class="inline withdraw-form" method="post" action="{% url 'withdraw' r.signup_id %}">{% csrf_token %}<button class="btn red" type="submit">Withdraw</button></form>
+    {% endif %}
+  </td>
+</tr>
+{% endfor %}
+</table>
+{% else %}<p class="empty">No upcoming shifts match your filters.</p>{% endif %}
+</div>
+
+{{ rows|json_script:"rows-data" }}
+<script>
+// Live updates by polling /api/shifts/ every 3 s (same filters as the page).
+// Chosen over WebSockets: simple, works on plain Django runserver, no extra services.
+const initial = JSON.parse(document.getElementById("rows-data").textContent);
+const live = document.getElementById("live");
+let lastOk = null, failures = 0;
+
+function paint(list){
+  list.forEach(r => {
+    const tr = document.querySelector(`tr[data-id="${r.id}"]`);
+    if(!tr) return;
+    tr.querySelector(".confirmed").textContent = `${r.confirmed}/${r.capacity}`;
+    tr.querySelector(".vacancies").textContent = r.vacancies;
+    let b = "";
+    if(r.mine) b = '<span class="badge mine">Yours</span>';
+    else if(r.full) b = '<span class="badge full">Full</span>';
+    else if(r.clash) b = '<span class="badge clash">Clashes with your shift</span>';
+    else b = '<span class="badge">Open</span>';
+    tr.querySelector(".status").innerHTML = b;
+    tr.querySelector(".signup-form").classList.toggle("hidden", r.mine || r.full || r.clash);
+    const w = tr.querySelector(".withdraw-form");
+    if(w) w.classList.toggle("hidden", !r.mine);
+  });
+}
+paint(initial);
+
+async function poll(){
+  try{
+    const res = await fetch("/api/shifts/" + location.search, {headers:{"Accept":"application/json"}, credentials:"same-origin"});
+    if(res.status === 401){ location.href = "/login/"; return; }
+    if(!res.ok) throw new Error("bad status " + res.status);
+    const data = await res.json();
+    const known = new Set(initial.map(r => r.id));
+    const changed = data.shifts.some(r => { const i = initial.find(x => x.id === r.id); return i && i.mine !== r.mine; });
+    if(changed || data.shifts.some(r => !known.has(r.id)) || data.shifts.length !== initial.length){ location.reload(); return; }
+    paint(data.shifts);
+    const ann = document.getElementById("ann");
+    if(ann){ ann.innerHTML = data.announcements.map(a => `<li>${a.message.replace(/</g,"&lt;")} <span class="small">(${a.when})</span></li>`).join(""); }
+    lastOk = data.last_updated; failures = 0;
+    live.className = ""; live.textContent = "Live - last updated " + lastOk;
+  }catch(e){
+    failures++;
+    live.className = "stale";
+    live.textContent = "Disconnected - showing stale data" + (lastOk ? " from " + lastOk : "") + ". Retrying...";
+  }
+}
+poll(); setInterval(poll, 3000);
+</script>
+{% endblock %}

@@ -1,0 +1,53 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="row" style="justify-content:space-between"><h1>Coordinator dashboard</h1>
+{% if is_manager %}<div class="row"><a class="btn grey" href="{% url 'event_create' %}">+ Event</a><a class="btn" href="{% url 'shift_create' %}">+ Shift</a></div>{% endif %}</div>
+
+<div class="card">
+  <strong>Integrity check: overlapping assignments</strong>
+  {% if conflicts %}<ul>{% for u,a,b in conflicts %}<li class="errorlist">{{ u.username }}: {{ a.title }} overlaps {{ b.title }}</li>{% endfor %}</ul>
+  {% else %}<p class="empty">No overlapping assignments. Rules are holding.</p>{% endif %}
+</div>
+
+{% if is_manager %}
+<div class="card"><strong>Volunteers awaiting approval</strong>
+{% for p in pending %}
+  <div class="row" style="margin-top:.4rem">{{ p.user.username }}
+    <form class="inline" method="post" action="{% url 'approve' p.pk %}">{% csrf_token %}<button class="btn" type="submit">Approve</button></form></div>
+{% empty %}<p class="empty">No pending volunteers.</p>{% endfor %}
+</div>
+{% endif %}
+
+<div class="card"><strong>Post announcement</strong>
+<form method="post" action="{% url 'announce' %}" class="row" style="margin-top:.4rem">{% csrf_token %}{{ announce_form.event }} {{ announce_form.message }}
+<button class="btn" type="submit">Post</button></form></div>
+
+{% for b in blocks %}
+<div class="card">
+  <div class="row" style="justify-content:space-between">
+    <div><strong>{{ b.shift.title }}</strong> <span class="small">{{ b.shift.event.title }} / {{ b.shift.zone.name }} / {{ b.shift.starts_at|date:"d M H:i" }}-{{ b.shift.ends_at|date:"H:i" }}</span></div>
+    <div>{{ b.confirmed|length }}/{{ b.shift.capacity }} filled, {{ b.vacancies }} open</div>
+  </div>
+  {% if is_manager %}
+  <form method="post" action="{% url 'update_capacity' b.shift.pk %}" class="row" style="margin:.5rem 0">{% csrf_token %}
+    <input type="hidden" name="version" value="{{ b.shift.version }}">
+    <label>Capacity <input type="number" name="capacity" min="1" value="{{ b.shift.capacity }}"></label>
+    <button class="btn grey" type="submit">Update capacity</button>
+  </form>{% endif %}
+  <table><tr><th>Volunteer</th><th>Attendance</th><th></th></tr>
+  {% for i in b.confirmed %}
+    <tr><td>{{ i.signup.volunteer.username }}</td>
+    <td>{% if i.present is None %}Not marked{% elif i.present %}Present{% else %}Absent{% endif %}</td>
+    <td><form class="inline" method="post" action="{% url 'attendance' i.signup.pk %}">{% csrf_token %}
+      <button class="btn" name="present" value="1" type="submit">Present</button>
+      <button class="btn grey" name="present" value="0" type="submit">Absent</button></form></td></tr>
+  {% empty %}<tr><td colspan="3" class="empty">No confirmed volunteers.</td></tr>{% endfor %}
+  {% for i in b.bumped %}<tr><td>{{ i.signup.volunteer.username }}</td><td colspan="2"><span class="badge clash">Needs reassignment</span></td></tr>{% endfor %}
+  </table>
+</div>
+{% empty %}<p class="empty">No shifts to show.</p>{% endfor %}
+
+<div class="card"><strong>Latest audit entries</strong>
+<table>{% for l in recent_audit %}<tr><td>{{ l.created_at|date:"H:i:s" }}</td><td>{{ l.actor.username|default:"-" }}</td><td>{{ l.action }}</td><td>{{ l.old_state }} &rarr; {{ l.new_state }}</td><td>{{ l.result }}</td></tr>{% endfor %}</table>
+<a href="{% url 'audit' %}">Full history</a></div>
+{% endblock %}

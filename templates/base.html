@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>VolunteerConnect - Live Shift Planner</title>
+<style>
+  :root{--bg:#f6f7fb;--card:#fff;--ink:#1d2433;--mut:#667085;--pri:#2563eb;--ok:#16a34a;--bad:#dc2626;--warn:#d97706;--line:#e4e7ec}
+  *{box-sizing:border-box} body{margin:0;font-family:system-ui,Segoe UI,Arial,sans-serif;background:var(--bg);color:var(--ink)}
+  nav{background:#0f172a;color:#fff;padding:.7rem 1.2rem;display:flex;gap:1rem;align-items:center;flex-wrap:wrap}
+  nav a,nav button{color:#cbd5e1;text-decoration:none;background:none;border:0;font:inherit;cursor:pointer} nav a:hover,nav button:hover{color:#fff}
+  nav .brand{color:#fff;font-weight:700;margin-right:auto} main{max-width:1100px;margin:1.2rem auto;padding:0 1rem}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:1rem;margin-bottom:1rem}
+  table{width:100%;border-collapse:collapse} th,td{text-align:left;padding:.55rem;border-bottom:1px solid var(--line);vertical-align:top;font-size:.93rem}
+  th{color:var(--mut);font-weight:600} .badge{padding:.12rem .5rem;border-radius:99px;font-size:.78rem;color:#fff;background:var(--ok)}
+  .badge.full{background:var(--bad)} .badge.clash{background:var(--warn)} .badge.mine{background:var(--pri)}
+  button.btn,a.btn{background:var(--pri);color:#fff;border:0;border-radius:7px;padding:.4rem .8rem;cursor:pointer;font:inherit;text-decoration:none;display:inline-block}
+  button.btn.red{background:var(--bad)} button.btn.grey{background:#64748b}
+  input,select,textarea{padding:.4rem;border:1px solid #cbd5e1;border-radius:6px;font:inherit} input[type=number]{width:5rem}
+  .msg{padding:.6rem .9rem;border-radius:8px;margin-bottom:.6rem;background:#e0e7ff} .msg.success{background:#dcfce7} .msg.error{background:#fee2e2} .msg.warning{background:#fef3c7}
+  .empty{color:var(--mut)} .row{display:flex;gap:.6rem;flex-wrap:wrap;align-items:center} .errorlist{color:var(--bad);margin:0;padding-left:1rem}
+  #live{font-size:.85rem;padding:.3rem .7rem;border-radius:99px;background:#dcfce7;color:#166534} #live.stale{background:#fee2e2;color:#991b1b}
+  .hidden{display:none} form.inline{display:inline} .small{font-size:.82rem;color:var(--mut)}
+</style>
+</head>
+<body>
+<nav>
+  <span class="brand">VolunteerConnect</span>
+  {% if user.is_authenticated %}
+    <a href="{% url 'board' %}">Shift board</a>
+    <a href="{% url 'my_shifts' %}">My shifts</a>
+    {% if user.profile.role != 'volunteer' or user.is_superuser %}
+      <a href="{% url 'coordinator' %}">Coordinator</a><a href="{% url 'audit' %}">Audit log</a>
+    {% endif %}
+    <span class="small" style="color:#94a3b8">{{ user.username }}</span>
+    <form method="post" action="{% url 'logout' %}" class="inline">{% csrf_token %}<button type="submit">Logout</button></form>
+  {% else %}
+    <a href="{% url 'login' %}">Login</a><a href="{% url 'register' %}">Register</a>
+  {% endif %}
+</nav>
+<main>
+  {% for m in messages %}<div class="msg {{ m.tags }}">{{ m }}</div>{% endfor %}
+  {% block content %}{% endblock %}
+</main>
+</body>
+</html>

@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>My shifts</h1>
+{% if not profile.is_approved %}<div class="msg warning">Your role is awaiting approval from an organizer.</div>{% endif %}
+<div class="card">
+{% if items %}
+<table><tr><th>Shift</th><th>Event / Zone</th><th>When</th><th>Status</th><th></th></tr>
+{% for su in items %}
+<tr><td>{{ su.shift.title }}</td><td>{{ su.shift.event.title }} / {{ su.shift.zone.name }}</td>
+<td>{{ su.shift.starts_at|date:"d M, H:i" }} - {{ su.shift.ends_at|date:"H:i" }}</td>
+<td>{{ su.get_status_display }}{% if su.status == 'bumped' %}<div class="small">Capacity was reduced. Please pick another shift.</div>{% endif %}</td>
+<td>{% if su.status == 'confirmed' %}<form class="inline" method="post" action="{% url 'withdraw' su.pk %}">{% csrf_token %}
+<input type="hidden" name="next" value="{% url 'my_shifts' %}"><button class="btn red" type="submit">Withdraw</button></form>{% endif %}</td></tr>
+{% endfor %}</table>
+{% else %}<p class="empty">You have no shifts yet. Visit the shift board.</p>{% endif %}
+</div>
+{% endblock %}
